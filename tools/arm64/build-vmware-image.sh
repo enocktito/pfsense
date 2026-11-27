@@ -28,6 +28,11 @@ bvar() {
 	(cd "${BR}" && ./build.sh -V "$1" 2>/dev/null | tail -1)
 }
 
+# Name of the poudriere package repository (and jail) for this build
+repo_name() {
+	echo "$(bvar PRODUCT_NAME)_$(bvar POUDRIERE_BRANCH)_aarch64-$(bvar POUDRIERE_PORTS_NAME)"
+}
+
 do_setup() {
 	env ASSUME_ALWAYS_YES=yes pkg install -y git curl rsync screen \
 	    vmdktool sudo nginx gtar xmlstarlet sqlite3 poudriere
@@ -35,10 +40,8 @@ do_setup() {
 	[ -f "${BR}/build.conf" ] || cp "${BR}/tools/arm64/build.conf.sample" "${BR}/build.conf"
 
 	local _product=$(bvar PRODUCT_NAME)
-	local _branch=$(bvar POUDRIERE_BRANCH)
-	local _ports=$(bvar POUDRIERE_PORTS_NAME)
 	local _src=$(bvar FREEBSD_SRC_DIR)
-	local _repo="${_product}_${_branch}_aarch64-${_ports}"
+	local _repo=$(repo_name)
 
 	# nginx serves the poudriere repository to the image staging chroot
 	install -m 0644 "${BR}/tools/arm64/nginx.conf" /usr/local/etc/nginx/nginx.conf
@@ -121,6 +124,15 @@ do_packages() {
 	fix_ports
 	set_bulk_jobs
 	(cd "${BR}" && ./build.sh --update-pkg-repo)
+
+	# build.sh skips the bulk, without failing, when the jail it derives
+	# from the branch name does not exist (see GIT_REPO_BRANCH_OR_TAG)
+	local _p=$(bvar PRODUCT_NAME)
+	local _all="/usr/local/poudriere/data/packages/$(repo_name)/All"
+	if ! ls "${_all}/${_p}"-[0-9]*.pkg >/dev/null 2>&1; then
+		echo "No ${_p} package in ${_all}: was the poudriere bulk skipped?" >&2
+		exit 1
+	fi
 }
 
 do_image() {

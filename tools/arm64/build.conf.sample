@@ -9,6 +9,11 @@
 # default name.
 export PRODUCT_NAME="nonSense"
 
+# The builder derives the poudriere jail and repository names from the git
+# branch it runs from. Keep the release branch name, so that building from
+# this fork's branch (or any other) uses the same jail and repository.
+export GIT_REPO_BRANCH_OR_TAG="RELENG_2_7_2"
+
 # Sources: the pfSense forks of FreeBSD src and ports, same branch as this
 # repository. FREEBSD_REPO_BASE must match the URL the tree was cloned from.
 export FREEBSD_REPO_BASE="https://github.com/pfsense/FreeBSD-src.git"
