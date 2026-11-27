@@ -1,5 +1,14 @@
 # pfSense
 
+> **About this fork.** The `arm64-vmware-2.7.2` branch of this fork adds an
+> unofficial build of pfSense CE 2.7.2 for **arm64 (aarch64)** virtual
+> machines, packaged for **VMware Fusion on Apple silicon** Macs. See
+> [tools/arm64/README.md](tools/arm64/README.md) for how to build it and
+> what changed ([en français](tools/arm64/README.fr.md)). Images built from
+> it are named *nonSense*, not pfSense, and are not supported by Netgate.
+> pfSense is a registered trademark of Rubicon Communications, LLC
+> (Netgate).
+
 ## Overview
 
 The pfSense project is a free network firewall distribution, based on the FreeBSD operating system with a custom kernel and including third party free software packages for additional functionality. pfSense software, with the help of the package system, is able to provide the same functionality or more of common commercial firewalls, without any of the artificial limitations. It has successfully replaced every big name commercial firewall you can imagine in numerous installations around the world, including Check Point, Cisco PIX, Cisco ASA, Juniper, Sonicwall, Netgear, Watchguard, Astaro, and more.
