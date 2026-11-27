@@ -39,3 +39,18 @@ done
 # The two places that spell out the share directory
 sed -i '' -e "s,/usr/local/share/pfSense/,/usr/local/share/${p}/,g" \
 	"${src}/etc/pfSense-rc" "${src}/etc/inc/pfsense-utils.inc"
+
+# The pfSense logo and icons are Netgate trademarks: show the product name
+# instead (same id, viewBox and classes, so the GUI's CSS still sizes and
+# colours it) and use the neutral icons from branding/ (make-icons.py)
+www="${src}/usr/local/www"
+cat > "${www}/logo.svg" <<EOF
+<svg id="logo" role="img" aria-labelledby="product-logo-svg" x="0px" y="0px" viewBox="0 0 282.8 84.2">
+	<title id="product-logo-svg">${p}</title>
+	<text class="logo-st0" x="2" y="62" textLength="278" lengthAdjust="spacingAndGlyphs" style="font-family:Helvetica,Arial,sans-serif;font-size:64px;font-weight:bold">${p}</text>
+</svg>
+EOF
+brand="$(cd "$(dirname "$0")" && pwd)/branding"
+if [ -d "${brand}" ]; then
+	cp "${brand}"/*.png "${brand}"/*.ico "${brand}"/*.svg "${www}/"
+fi

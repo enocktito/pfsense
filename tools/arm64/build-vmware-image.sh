@@ -102,6 +102,8 @@ fix_ports() {
 
 	# Rename the product inside the fetched GUI sources too
 	install -m 0755 "${BR}/tools/arm64/rebrand-src.sh" "${_meta}/files/rebrand-src.sh"
+	rm -rf "${_meta}/files/branding"
+	cp -R "${BR}/tools/arm64/branding" "${_meta}/files/branding"
 	if ! grep -q '^post-patch:' "${_meta}/Makefile"; then
 		awk '/^\.include <bsd\.port\.post\.mk>/ {
 			print "post-patch:"
