@@ -100,9 +100,13 @@ if [ -z "${PRODUCT_VERSION}" ]; then
 fi
 export PRODUCT_REVISION=${PRODUCT_REVISION:-""}
 
-# Product repository tag to build
+# Product repository tag to build. The poudriere jail, package repository
+# and core package names derive from it; build.conf can set it, so that a
+# local or forked branch builds under the name of the release it is based on.
 _cur_git_repo_branch_or_tag=$(git -C ${BUILDER_ROOT} rev-parse --abbrev-ref HEAD)
-if [ "${_cur_git_repo_branch_or_tag}" = "HEAD" ]; then
+if [ -n "${GIT_REPO_BRANCH_OR_TAG}" ]; then
+	export GIT_REPO_BRANCH_OR_TAG
+elif [ "${_cur_git_repo_branch_or_tag}" = "HEAD" ]; then
 	# We are on a tag, lets find out its name
 	export GIT_REPO_BRANCH_OR_TAG=$(git -C ${BUILDER_ROOT} describe --tags)
 else
