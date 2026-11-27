@@ -1,0 +1,46 @@
+#
+# Builder settings for a native arm64 build of the RELENG_2_7_2 sources on
+# a FreeBSD 14.x arm64 host (for example a VM on Apple silicon), producing
+# a UEFI disk image for VMware Fusion on Arm. tools/arm64/build-vmware-image.sh
+# copies this file to build.conf at the top of the repository.
+#
+# Only Netgate may build software named pfSense (see build.conf.sample and
+# the check in builder_defaults.sh), so the product keeps the builder's
+# default name.
+export PRODUCT_NAME="nonSense"
+
+# Sources: the pfSense forks of FreeBSD src and ports, same branch as this
+# repository. FREEBSD_REPO_BASE must match the URL the tree was cloned from.
+export FREEBSD_REPO_BASE="https://github.com/pfsense/FreeBSD-src.git"
+export FREEBSD_BRANCH="RELENG_2_7_2"
+export POUDRIERE_PORTS_GIT_URL="https://github.com/pfsense/FreeBSD-ports.git"
+export POUDRIERE_PORTS_GIT_BRANCH="RELENG_2_7_2"
+
+# World/kernel options from release/conf in FreeBSD-src. Install drops the
+# toolchain and debug files on top of the build options. SRC_CONF (sic) is
+# the variable builder_defaults.sh reads for SRC_ENV_CONF.
+_fbsd_conf="${BUILDER_ROOT}/tmp/FreeBSD-src/release/conf"
+export SRCCONF="${_fbsd_conf}/pfSense_build_src.conf"
+export SRCCONF_INSTALL="${BUILDER_ROOT}/tools/arm64/install_src.conf"
+export SRC_CONF="${_fbsd_conf}/pfSense_src-env.conf"
+export __MAKE_CONF="${_fbsd_conf}/pfSense_make.conf"
+unset _fbsd_conf
+
+# Kernel named after the product, wrapping sys/arm64/conf/pfSense
+export KERNCONFDIR="${BUILDER_ROOT}/tools/arm64/kernel"
+
+# Packages: a reduced port list, served from the local poudriere repository
+# by nginx (tools/arm64/nginx.conf) while the image is assembled.
+export POUDRIERE_BULK="${BUILDER_ROOT}/tools/arm64/poudriere_bulk"
+export PKG_REPO_BASE="${BUILDER_ROOT}/tools/arm64/pkg_repos"
+# Build-time repo template name; it must not clash with the <product>-repo
+# port's own <product>-repo.conf, since poudriere_bulk copies PKG_REPO_BASE
+# into that port.
+export PFSENSE_DEFAULT_REPO="${PRODUCT_NAME}-repo-devel"
+export PKG_REPO_SERVER_STAGING="http://127.0.0.1/packages"
+export PKG_REPO_BRANCH_STAGING="v2_7_2"
+export MIRROR_TYPE="none"
+export DO_NOT_SIGN_PKG_REPO=YES
+
+# Disk image size (GB)
+export VMDK_DISK_CAPACITY_IN_GB=16

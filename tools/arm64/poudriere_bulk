@@ -1,0 +1,9 @@
+# Ports built for the arm64 VMware image.
+#
+# The product meta-port pulls in the whole base system (PHP, nginx,
+# unbound, dnsmasq, kea, strongswan, openvpn...). The default-config
+# package is installed into the staging area, and Open-VM-Tools into
+# the VMware image by "build.sh ova".
+security/%%PRODUCT_NAME%%
+sysutils/%%PRODUCT_NAME%%-default-config
+emulators/%%PRODUCT_NAME%%-pkg-Open-VM-Tools

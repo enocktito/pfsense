@@ -1,0 +1,23 @@
+#
+# Kernel for the arm64 image: the pfSense arm64 kernel configuration
+# (sys/arm64/conf/pfSense, found through the -I paths config(8) gets from
+# KERNCONFDIR and sys/arm64/conf) under the product name. Rename this
+# file if PRODUCT_NAME changes, since BUILD_KERNELS defaults to it.
+#
+include		"pfSense"
+ident		nonSense
+
+# The arm64 pfSense config in RELENG_2_7_2 still names options and
+# drivers that FreeBSD 14 removed (ng_etf, an, ubsec, the old ath_pci
+# glue and two 802.11/ath HAL tunables), which config(8) rejects. None of
+# them matter in a VM.
+nooptions	NETGRAPH_ETF
+nooptions	AH_SUPPORT_AR5416
+nooptions	IEEE80211_AMPDU_AGE
+nodevice	an
+nodevice	ath_pci
+nodevice	ubsec
+
+# RELENG_2_7_2 is a 14.0-CURRENT snapshot, whose std.arm64 still turns on
+# INVARIANTS and WITNESS. Drop the debugging options like GENERIC-NODEBUG.
+include		"../../conf/std.nodebug"
