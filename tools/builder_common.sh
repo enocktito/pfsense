@@ -242,8 +242,12 @@ make_world() {
 	[ -d "${INSTALLER_CHROOT_DIR}" ] \
 		|| mkdir -p ${INSTALLER_CHROOT_DIR}
 
+	# SRCCONF_INSTALL lets installworld drop more than buildworld did
+	# (e.g. toolchain and debug files), as release/conf/*_install_src.conf
+	# expects. It defaults to SRCCONF.
 	echo ">>> Installing world with bsdinstall for ${TARGET} architecture..." | tee -a ${LOGFILE}
-	script -aq $LOGFILE ${BUILDER_SCRIPTS}/install_freebsd.sh -i -K \
+	script -aq $LOGFILE env SRCCONF=${SRCCONF_INSTALL:-${SRCCONF}} \
+		${BUILDER_SCRIPTS}/install_freebsd.sh -i -K \
 		-s ${FREEBSD_SRC_DIR} \
 		-d ${INSTALLER_CHROOT_DIR} \
 		|| print_error_pfS
@@ -256,7 +260,8 @@ make_world() {
 	pw -R ${INSTALLER_CHROOT_DIR} usermod root -w yes
 
 	echo ">>> Installing world without bsdinstall for ${TARGET} architecture..." | tee -a ${LOGFILE}
-	script -aq $LOGFILE ${BUILDER_SCRIPTS}/install_freebsd.sh -K \
+	script -aq $LOGFILE env SRCCONF=${SRCCONF_INSTALL:-${SRCCONF}} \
+		${BUILDER_SCRIPTS}/install_freebsd.sh -K \
 		-s ${FREEBSD_SRC_DIR} \
 		-d ${STAGE_CHROOT_DIR} \
 		|| print_error_pfS
@@ -271,7 +276,11 @@ make_world() {
 		|| mkdir -p ${STAGE_CHROOT_DIR}/usr/local/bin
 	makeargs="CC=${BUILD_CC} DESTDIR=${STAGE_CHROOT_DIR}"
 	echo ">>> Building and installing crypto tools and athstats for ${TARGET} architecture... (Starting - $(LC_ALL=C date))" | tee -a ${LOGFILE}
-	(script -aq $LOGFILE make -C ${FREEBSD_SRC_DIR}/tools/tools/crypto ${makeargs} clean all install || print_error_pfS;) | egrep '^>>>' | tee -a ${LOGFILE}
+	# cryptotest and cryptostats fail to build from RELENG_2_7_2 (see the
+	# community build guides), so build the other tools only
+	(script -aq $LOGFILE make -C ${FREEBSD_SRC_DIR}/tools/tools/crypto ${makeargs} \
+	    PROGS="${CRYPTO_TOOLS_PROGS:-cryptocheck hifnstats ipsecstats safestats}" \
+	    clean all install || print_error_pfS;) | egrep '^>>>' | tee -a ${LOGFILE}
 	# XXX FIX IT
 #	(script -aq $LOGFILE make -C ${FREEBSD_SRC_DIR}/tools/tools/ath/athstats ${makeargs} clean all install || print_error_pfS;) | egrep '^>>>' | tee -a ${LOGFILE}
 	echo ">>> Building and installing crypto tools and athstats for ${TARGET} architecture... (Finished - $(LC_ALL=C date))" | tee -a ${LOGFILE}
