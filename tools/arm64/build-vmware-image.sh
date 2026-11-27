@@ -83,14 +83,21 @@ fix_ports() {
 	# pfSense-repoc (the repository client) has no public sources
 	sed -i '' -e '/repoc/d' "${_pt}/sysutils/${_p}-upgrade/Makefile"
 
-	# The meta-port fetches the GUI from Netgate's GitLab; take the same
-	# commit (PFSENSE_COMMITHASH, the HEAD of this checkout) from GitHub
-	sed -i '' \
+	# The meta-port fetches the GUI (src/) from Netgate's GitLab at
+	# PFSENSE_COMMITHASH, the HEAD of this checkout. Fetch it from GitHub
+	# instead, at the last commit that changed src/: when only tools/ was
+	# changed (as on this branch), that commit is also in pfsense/pfsense.
+	# To build GUI changes, push them to a GitHub repository and set
+	# GUI_GH_ACCOUNT/GUI_GH_PROJECT, or GUI_COMMIT. Needs a checkout with
+	# history (not --depth 1).
+	local _gui_commit=${GUI_COMMIT:-$(git -C "${BR}" rev-list -1 HEAD -- src)}
+	# (GH_* too, so running this step again updates them)
+	sed -i '' -E \
 	    -e 's/^USE_GITLAB=.*/USE_GITHUB=	yes/' \
 	    -e '/^GL_SITE=/d' \
-	    -e 's/^GL_ACCOUNT=.*/GH_ACCOUNT=	pfsense/' \
-	    -e 's/^GL_PROJECT=.*/GH_PROJECT=	pfsense/' \
-	    -e 's/^GL_COMMIT=.*/GH_TAGNAME=	${PFSENSE_COMMITHASH}/' \
+	    -e "s/^G[LH]_ACCOUNT=.*/GH_ACCOUNT=	${GUI_GH_ACCOUNT:-pfsense}/" \
+	    -e "s/^G[LH]_PROJECT=.*/GH_PROJECT=	${GUI_GH_PROJECT:-pfsense}/" \
+	    -e "s/^(GL_COMMIT|GH_TAGNAME)=.*/GH_TAGNAME=	${_gui_commit}/" \
 	    "${_meta}/Makefile"
 
 	# Rename the product inside the fetched GUI sources too
