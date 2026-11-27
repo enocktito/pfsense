@@ -1225,8 +1225,11 @@ install_pkg_install_ports() {
 		print_error_pfS
 	fi
 	pkg_chroot ${STAGE_CHROOT_DIR} install "${PRODUCT_NAME}-default-config"
-	# Make sure required packages are set as non-automatic
-	pkg_chroot ${STAGE_CHROOT_DIR} set -A 0 pkg ${MAIN_PKG} ${custom_package_list}
+	# Make sure required packages are set as non-automatic. default-config
+	# is listed too: on a second call (build.sh ova) it is already installed,
+	# so the "set -A 1 -a" above would otherwise let autoremove drop it.
+	pkg_chroot ${STAGE_CHROOT_DIR} set -A 0 pkg ${MAIN_PKG} ${custom_package_list} \
+	    "${PRODUCT_NAME}-default-config"
 	# pkg and MAIN_PKG are vital
 	pkg_chroot ${STAGE_CHROOT_DIR} set -y -v 1 pkg ${MAIN_PKG}
 	# Remove unnecessary packages
@@ -2036,6 +2039,7 @@ POUDRIERE_PORTS_NAME=${POUDRIERE_PORTS_NAME}
 PFSENSE_DEFAULT_REPO=${PFSENSE_DEFAULT_REPO}
 PFSENSE_SRC_REPO=${POUDRIERE_PFSENSE_SRC_REPO}
 PRODUCT_NAME=${PRODUCT_NAME}
+PRODUCT_VERSION=${PRODUCT_VERSION%%-*}
 REPO_BRANCH_PREFIX=${REPO_PATH_PREFIX}
 PFSENSE_COMMITHASH=$(git -C ${BUILDER_ROOT} log -1 --format='%H')
 PFSENSE_DATESTRING=${DATESTRING}
