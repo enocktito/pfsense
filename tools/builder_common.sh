@@ -908,6 +908,8 @@ get_altabi_arch() {
 		echo "x86:32"
 	elif [ "${_target_arch}" = "armv7" ]; then
 		echo "32:el:eabi:softfp"
+	elif [ "${_target_arch}" = "aarch64" ]; then
+		echo "aarch64:64"
 	else
 		echo ">>> ERROR: Invalid arch"
 		print_error_pfS
@@ -1432,6 +1434,9 @@ poudriere_possible_archs() {
 				_archs="${_archs} arm.armv7"
 			fi
 		fi
+	elif [ "${_arch}" = "arm64" ]; then
+		# Native aarch64 builder (e.g. a FreeBSD arm64 VM on Apple silicon)
+		_archs="arm64.aarch64"
 	fi
 
 	if [ -n "${ARCH_LIST}" ]; then
