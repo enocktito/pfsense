@@ -147,7 +147,14 @@ export MAKEOBJDIRPREFIX=${MAKEOBJDIRPREFIX:-"${SCRATCHDIR}/obj"}
 if [ -z "${MODULES_OVERRIDE}" ]; then
 	export MODULES_OVERRIDE_base="cc/cc_cdg cc/cc_chd cc/cc_cubic cc/cc_dctcp cc/cc_hd cc/cc_htcp cc/cc_vegas cryptodev dummynet fdescfs hwpmc i2c if_stf ipdivert ipfw ipfw_nat64 opensolaris usb/cdce usb/ipheth usb/ure usb/urndis zfs"
 	export MODULES_OVERRIDE_amd64="${MODULES_OVERRIDE_base} aesni amdsmn amdtemp blake2 coretemp cpuctl cxgbe/tom drm2 ipmi ix ixv ndis nmdm qlnx sfxge vmm"
-	export MODULES_OVERRIDE="${MODULES_OVERRIDE_amd64}"
+	# armv8crypto is already compiled into the arm64 kernel (std.dev);
+	# blake2 only has an x86 (SSE) implementation
+	export MODULES_OVERRIDE_arm64="${MODULES_OVERRIDE_base} nmdm ossl"
+	if [ "${TARGET}" = "arm64" ]; then
+		export MODULES_OVERRIDE="${MODULES_OVERRIDE_arm64}"
+	else
+		export MODULES_OVERRIDE="${MODULES_OVERRIDE_amd64}"
+	fi
 fi
 
 # gnid
@@ -267,8 +274,12 @@ case "${PRODUCT_VERSION##*-}" in
 esac
 
 export BUILDER_PKG_DEPENDENCIES="devel/git ftp/curl net/rsync sysutils/screen \
-    sysutils/vmdktool security/sudo www/nginx emulators/qemu-user-static \
-    archivers/gtar textproc/xmlstarlet"
+    sysutils/vmdktool security/sudo www/nginx archivers/gtar \
+    textproc/xmlstarlet databases/sqlite3"
+# qemu-user-static is only used to cross-build armv7 packages on amd64
+if [ "$(uname -m)" = "amd64" ]; then
+	BUILDER_PKG_DEPENDENCIES="${BUILDER_PKG_DEPENDENCIES} emulators/qemu-user-static"
+fi
 
 STAGING_HOSTNAME=${STAGING_HOSTNAME:-"release-staging.nyi.netgate.com"}
 
