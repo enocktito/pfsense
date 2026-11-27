@@ -337,11 +337,19 @@ create_ova_image() {
 
 	mkdir -p ${_mntdir}
 
+	# Bytes kept free for the partition table and boot code. arm64 VMs
+	# (e.g. VMware Fusion on Apple silicon) boot through UEFI only, so
+	# there an EFI system partition replaces pmbr/gptboot.
+	local _reserved=131072
+	if [ "${TARGET}" = "arm64" ]; then
+		_reserved=$((_reserved + OVA_ESP_SIZE_IN_MB*1024*1024 + 1048576))
+	fi
+
 	if [ -z "${OVA_SWAP_PART_SIZE_IN_GB}" -o "${OVA_SWAP_PART_SIZE_IN_GB}" = "0" ]; then
 		# first partition size (freebsd-ufs)
 		local OVA_FIRST_PART_SIZE_IN_GB=${VMDK_DISK_CAPACITY_IN_GB}
-		# Calculate real first partition size, removing 256 blocks (131072 bytes) beginning/loader
-		local OVA_FIRST_PART_SIZE=$((${OVA_FIRST_PART_SIZE_IN_GB}*1024*1024*1024-131072))
+		# Calculate real first partition size, removing ${_reserved} bytes beginning/loader
+		local OVA_FIRST_PART_SIZE=$((${OVA_FIRST_PART_SIZE_IN_GB}*1024*1024*1024-${_reserved}))
 		# Unset swap partition size variable
 		unset OVA_SWAP_PART_SIZE
 		# Parameter used by mkimg
@@ -352,7 +360,7 @@ create_ova_image() {
 		# Use first partition size in g
 		local OVA_FIRST_PART_SIZE="${OVA_FIRST_PART_SIZE_IN_GB}g"
 		# Calculate real swap size, removing 256 blocks (131072 bytes) beginning/loader
-		local OVA_SWAP_PART_SIZE=$((${OVA_SWAP_PART_SIZE_IN_GB}*1024*1024*1024-131072))
+		local OVA_SWAP_PART_SIZE=$((${OVA_SWAP_PART_SIZE_IN_GB}*1024*1024*1024-${_reserved}))
 		# Parameter used by mkimg
 		local OVA_SWAP_PART_PARAM="-p freebsd-swap/swap0::${OVA_SWAP_PART_SIZE}"
 	fi
@@ -360,6 +368,20 @@ create_ova_image() {
 	# Prepare folder to be put in image
 	customize_stagearea_for_image "ova"
 	install_default_kernel ${DEFAULT_KERNEL} "no"
+
+	if [ "${TARGET}" = "arm64" ]; then
+		# VMware Fusion on Apple silicon recommends vmxnet3 NICs, so
+		# assign WAN/LAN to vmx0/vmx1 as the amd64 VMware config did
+		local _cfg
+		for _cfg in ${FINAL_CHROOT_DIR}/conf.default/config.xml \
+		    ${FINAL_CHROOT_DIR}/cf/conf/config.xml; do
+			[ -f "${_cfg}" ] || continue
+			sed -i '' \
+			    -e 's,<if>em0</if>,<if>vmx0</if>,' \
+			    -e 's,<if>em1</if>,<if>vmx1</if>,' \
+			    ${_cfg}
+		done
+	fi
 
 	# Fill fstab
 	echo ">>> Installing platform specific items..." | tee -a ${LOGFILE}
@@ -395,14 +417,36 @@ create_ova_image() {
 
 	# Create raw disk
 	echo -n ">>> Creating raw disk... " | tee -a ${LOGFILE}
-	mkimg \
-		-s gpt \
-		-f raw \
-		-b ${FINAL_CHROOT_DIR}/boot/pmbr \
-		-p freebsd-boot:=${FINAL_CHROOT_DIR}/boot/gptboot \
-		-p freebsd-ufs/${PRODUCT_NAME}:=${OVA_TMP}/${OVFUFS} \
-		${OVA_SWAP_PART_PARAM} \
-		-o ${OVA_TMP}/${OVFRAW} 2>&1 >> ${LOGFILE}
+	if [ "${TARGET}" = "arm64" ]; then
+		# EFI system partition with the loader at the removable-media
+		# path. Labelled EFISYS so the boot package can update it later.
+		local _espdir=${OVA_TMP}/esp
+		rm -rf ${_espdir} ${OVA_TMP}/esp.img
+		mkdir -p ${_espdir}/EFI/BOOT
+		cp ${FINAL_CHROOT_DIR}/boot/loader.efi ${_espdir}/EFI/BOOT/BOOTAA64.EFI
+		makefs -t msdos \
+			-o fat_type=32 \
+			-o sectors_per_cluster=1 \
+			-o volume_label=EFISYS \
+			-s ${OVA_ESP_SIZE_IN_MB}m \
+			${OVA_TMP}/esp.img ${_espdir} >> ${LOGFILE} 2>&1
+		mkimg \
+			-s gpt \
+			-f raw \
+			-p efi/EFISYS:=${OVA_TMP}/esp.img \
+			-p freebsd-ufs/${PRODUCT_NAME}:=${OVA_TMP}/${OVFUFS} \
+			${OVA_SWAP_PART_PARAM} \
+			-o ${OVA_TMP}/${OVFRAW} 2>&1 >> ${LOGFILE}
+	else
+		mkimg \
+			-s gpt \
+			-f raw \
+			-b ${FINAL_CHROOT_DIR}/boot/pmbr \
+			-p freebsd-boot:=${FINAL_CHROOT_DIR}/boot/gptboot \
+			-p freebsd-ufs/${PRODUCT_NAME}:=${OVA_TMP}/${OVFUFS} \
+			${OVA_SWAP_PART_PARAM} \
+			-o ${OVA_TMP}/${OVFRAW} 2>&1 >> ${LOGFILE}
+	fi
 
 	if [ $? -ne 0 -o ! -f ${OVA_TMP}/${OVFRAW} ]; then
 		if [ -f ${OVA_TMP}/${OVFUFS} ]; then
@@ -418,7 +462,17 @@ create_ova_image() {
 	echo "Done!" | tee -a ${LOGFILE}
 
 	# We don't need it anymore
-	rm -f ${OVA_TMP}/${OVFUFS} >/dev/null 2>&1
+	rm -f ${OVA_TMP}/${OVFUFS} ${OVA_TMP}/esp.img >/dev/null 2>&1
+
+	if [ "${TARGET}" = "arm64" ]; then
+		# No OVF guest type covers FreeBSD on Arm, so ship the raw
+		# UEFI disk; it gets converted to a VMware VM bundle
+		# (.vmwarevm with .vmx and .vmdk) on the host.
+		local _rawpath="${OVAPATH%.ova}.img"
+		mv ${OVA_TMP}/${OVFRAW} ${_rawpath}
+		echo ">>> Raw UEFI disk created: ${_rawpath} $(LC_ALL=C date)" | tee -a ${LOGFILE}
+		return
+	fi
 
 	# Convert raw to vmdk
 	echo -n ">>> Creating vmdk disk... " | tee -a ${LOGFILE}

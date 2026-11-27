@@ -199,6 +199,8 @@ export OVFVMDK=${OVFVMDK:-"${PRODUCT_NAME}${PRODUCT_NAME_SUFFIX}-disk1.vmdk"}
 export VMDK_DISK_CAPACITY_IN_GB=${VMDK_DISK_CAPACITY_IN_GB:-"8"}
 # swap partition size (freebsd-swap)
 export OVA_SWAP_PART_SIZE_IN_GB=${OVA_SWAP_PART_SIZE_IN_GB:-"0"}
+# EFI system partition size used by the arm64 (UEFI-only) disk image
+export OVA_ESP_SIZE_IN_MB=${OVA_ESP_SIZE_IN_MB:-"64"}
 # Temporary place to save files
 export OVA_TMP=${OVA_TMP:-"${SCRATCHDIR}/ova_tmp"}
 # end of OVF
