@@ -1,0 +1,32 @@
+#!/usr/bin/expect -f
+#
+# bootstrap-ssh.exp <public key file>
+#
+# Logs in as root on the serial console of a freshly booted FreeBSD VM
+# image (root has no password there), allows SSH logins for root with
+# the given key, starts sshd and turns on TRIM for the ZFS pool.
+#
+if {[llength $argv] != 1} {
+  puts "usage: bootstrap-ssh.exp <public key file>"
+  exit 1
+}
+set f [open [lindex $argv 0]]
+set key [string trim [read $f]]
+close $f
+
+# The first boot grows the file system and generates host keys
+set timeout 300
+spawn nc 127.0.0.1 4555
+send "\r"
+expect {
+  "login:" { send "root\r" }
+  timeout { puts "no login prompt on the serial console"; exit 1 }
+}
+set timeout 60
+expect -re {root@[^ ]+:~ # }
+send "mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo '$key' >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys\r"
+expect -re {:~ # }
+send "sysrc sshd_enable=YES && grep -q '^PermitRootLogin' /etc/ssh/sshd_config || echo 'PermitRootLogin prohibit-password' >> /etc/ssh/sshd_config; service sshd start; zpool set autotrim=on zroot; df -h /\r"
+expect -re {:~ # }
+send "exit\r"
+expect "login:"
